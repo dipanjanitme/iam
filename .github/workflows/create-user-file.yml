@@ -14,14 +14,29 @@ jobs:
       username: ${{ steps.parse.outputs.username }}
       role: ${{ steps.parse.outputs.role }}
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
       - name: Parse Issue Body
         id: parse
-        uses: stefanbuck/github-issue-parser@v3
+        uses: actions/github-script@v7
         with:
-          template-path: .github/ISSUE_TEMPLATE/new-user.yml
+          script: |
+            const body = context.payload.issue.body || '';
+            const extract = (label) => {
+              const regex = new RegExp(`### ${label}\\s+([^\\n#]+)`, 'i');
+              const match = body.match(regex);
+              return match ? match[1].trim() : '';
+            };
+
+            const firstName = extract('First Name');
+            const lastName = extract('Last Name');
+            const username = extract('Username');
+            const role = extract('Role');
+
+            console.log({ firstName, lastName, username, role });
+
+            core.setOutput('first_name', firstName);
+            core.setOutput('last_name', lastName);
+            core.setOutput('username', username);
+            core.setOutput('role', role);
 
   create-user-file:
     needs: parse-form
