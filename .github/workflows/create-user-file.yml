@@ -2,7 +2,7 @@ name: Create User Profile File
 
 on:
   issues:
-    types: [opened, labeled]
+    types: [opened]
 
 jobs:
   parse-form:
