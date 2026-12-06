@@ -41,9 +41,13 @@ jobs:
           USERNAME: ${{ needs.parse-form.outputs.username }}
           ROLE: ${{ needs.parse-form.outputs.role }}
         run: |
-          mkdir -p users
           SAFE_USER=$(echo "$USERNAME" | tr -cd '[:alnum:]._-')
+          if [ -z "$SAFE_USER" ]; then
+            echo "Error: Username parsed as empty. Ensure the issue was created from the New User Request template."
+            exit 1
+          fi
 
+          mkdir -p users
           jq -n \
             --arg fn "$FIRST_NAME" \
             --arg ln "$LAST_NAME" \
@@ -60,18 +64,25 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@https://github.com"
           git add "users/${SAFE_USER}.json"
-          git commit -m "Add user profile for ${SAFE_USER}"
-          git push
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Add user profile for ${SAFE_USER}"
+            git push
+          fi
 
       - name: Comment and Close Issue
+        env:
+          USERNAME: ${{ needs.parse-form.outputs.username }}
         uses: actions/github-script@v7
         with:
           script: |
+            const safeUser = process.env.USERNAME.replace(/[^a-zA-Z0-9._-]/g, '');
             await github.rest.issues.createComment({
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: context.issue.number,
-              body: 'Approved! Created `users/${{ needs.parse-form.outputs.username }}.json` in the repository.'
+              body: `Approved! Created \`users/${safeUser}.json\` in the repository.`
             });
             await github.rest.issues.update({
               owner: context.repo.owner,
