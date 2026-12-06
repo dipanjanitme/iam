@@ -2,11 +2,10 @@ name: Create User Profile File
 
 on:
   issues:
-    types: [opened]
+    types: [opened, labeled]
 
 jobs:
-  # Job 1: Parse the submitted Issue Form data
-    parse-form:
+  parse-form:
     if: contains(github.event.issue.labels.*.name, 'user-request')
     runs-on: ubuntu-latest
     outputs:
@@ -24,15 +23,13 @@ jobs:
         with:
           template-path: .github/ISSUE_TEMPLATE/new-user.yml
 
-
-  # Job 2: Wait for approval, then create <username>.json
   create-user-file:
     needs: parse-form
     runs-on: ubuntu-latest
-    environment: user-approval # Pauses here until a reviewer approves
+    environment: user-approval
     permissions:
-      contents: write # Needed to commit and push the new file
-      issues: write   # Needed to comment and close the issue
+      contents: write
+      issues: write
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -45,7 +42,6 @@ jobs:
           ROLE: ${{ needs.parse-form.outputs.role }}
         run: |
           mkdir -p users
-          # Sanitize username to prevent invalid file paths
           SAFE_USER=$(echo "$USERNAME" | tr -cd '[:alnum:]._-')
 
           jq -n \
