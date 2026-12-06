@@ -1,0 +1,36 @@
+name: New User Request
+description: Submit user details to generate a user profile file
+title: "[User Request]: "
+labels: ["user-request"]
+body:
+  - type: input
+    id: first_name
+    attributes:
+      label: First Name
+      placeholder: Jane
+    validations:
+      required: true
+  - type: input
+    id: last_name
+    attributes:
+      label: Last Name
+      placeholder: Doe
+    validations:
+      required: true
+  - type: input
+    id: username
+    attributes:
+      label: Username
+      placeholder: jane.doe
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Role
+      options:
+        - Developer
+        - Analyst
+        - Admin
+    validations:
+      required: true

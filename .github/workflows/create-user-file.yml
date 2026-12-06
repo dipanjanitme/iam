@@ -1,0 +1,81 @@
+name: Create User Profile File
+
+on:
+  issues:
+    types: [opened]
+
+jobs:
+  # Job 1: Parse the submitted Issue Form data
+  parse-form:
+    if: contains(github.event.issue.labels.*.name, 'user-request')
+    runs-on: ubuntu-latest
+    outputs:
+      first_name: ${{ steps.parse.outputs.first_name }}
+      last_name: ${{ steps.parse.outputs.last_name }}
+      username: ${{ steps.parse.outputs.username }}
+      role: ${{ steps.parse.outputs.role }}
+    steps:
+      - name: Parse Issue Body
+        id: parse
+        uses: stefanbuck/github-issue-parser@v3
+        with:
+          template-path: .github/ISSUE_TEMPLATE/new-user.yml
+
+  # Job 2: Wait for approval, then create <username>.json
+  create-user-file:
+    needs: parse-form
+    runs-on: ubuntu-latest
+    environment: user-approval # Pauses here until a reviewer approves
+    permissions:
+      contents: write # Needed to commit and push the new file
+      issues: write   # Needed to comment and close the issue
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Generate <username>.json File
+        env:
+          FIRST_NAME: ${{ needs.parse-form.outputs.first_name }}
+          LAST_NAME: ${{ needs.parse-form.outputs.last_name }}
+          USERNAME: ${{ needs.parse-form.outputs.username }}
+          ROLE: ${{ needs.parse-form.outputs.role }}
+        run: |
+          mkdir -p users
+          # Sanitize username to prevent invalid file paths
+          SAFE_USER=$(echo "$USERNAME" | tr -cd '[:alnum:]._-')
+
+          jq -n \
+            --arg fn "$FIRST_NAME" \
+            --arg ln "$LAST_NAME" \
+            --arg un "$SAFE_USER" \
+            --arg role "$ROLE" \
+            '{firstName: $fn, lastName: $ln, username: $un, role: $role, status: "Approved"}' \
+            > "users/${SAFE_USER}.json"
+
+      - name: Commit and Push User File
+        env:
+          USERNAME: ${{ needs.parse-form.outputs.username }}
+        run: |
+          SAFE_USER=$(echo "$USERNAME" | tr -cd '[:alnum:]._-')
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@https://github.com"
+          git add "users/${SAFE_USER}.json"
+          git commit -m "Add user profile for ${SAFE_USER}"
+          git push
+
+      - name: Comment and Close Issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: 'Approved! Created `users/${{ needs.parse-form.outputs.username }}.json` in the repository.'
+            });
+            await github.rest.issues.update({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              state: 'closed'
+            });
