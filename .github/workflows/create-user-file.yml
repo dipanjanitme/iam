@@ -41,7 +41,7 @@ jobs:
   create-user-file:
     needs: parse-form
     runs-on: ubuntu-latest
-    environment: user-approval
+    environment: main
     permissions:
       contents: write
       issues: write
