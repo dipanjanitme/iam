@@ -6,7 +6,7 @@ on:
 
 jobs:
   # Job 1: Parse the submitted Issue Form data
-  parse-form:
+    parse-form:
     if: contains(github.event.issue.labels.*.name, 'user-request')
     runs-on: ubuntu-latest
     outputs:
@@ -15,11 +15,15 @@ jobs:
       username: ${{ steps.parse.outputs.username }}
       role: ${{ steps.parse.outputs.role }}
     steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
       - name: Parse Issue Body
         id: parse
         uses: stefanbuck/github-issue-parser@v3
         with:
           template-path: .github/ISSUE_TEMPLATE/new-user.yml
+
 
   # Job 2: Wait for approval, then create <username>.json
   create-user-file:
